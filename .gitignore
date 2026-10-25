@@ -1,0 +1,18 @@
+# secrets
+.env
+
+# personal data: the candidate's CVs, profile and generated applications (also in MongoDB)
+profile/uploads/
+profile/*.json
+profile/*.md
+!profile/README.md
+output/*/
+data/
+
+# frontend build
+frontend/node_modules/
+frontend/dist/
+
+# python
+__pycache__/
+*.pyc

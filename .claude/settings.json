@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python cv_builder.py:*)",
+      "Bash(python -I tools/fetch_job.py:*)",
+      "Bash(python tools/fetch_job.py:*)",
+      "Bash(python tools/offer_metrics.py:*)",
+      "Bash(python tools/ats_check.py:*)"
+    ]
+  }
+}
