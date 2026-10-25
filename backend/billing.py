@@ -8,8 +8,9 @@
   remove a plan directly.
 - The administrator account never pays and never generates CVs.
 
-Settings (.env, all optional): FREE_CVS (3), PRICE_MONTHLY (15), PRICE_YEARLY (140), CURRENCY (DT),
-PAYMENT_DETAILS (where to pay, shown in the payment window, e.g. "D17: 12 345 678 · RIB: ...").
+Settings: the administrator sets them on the users page (stored in MongoDB, app_settings "billing");
+otherwise .env: FREE_CVS (3), PRICE_MONTHLY (15), PRICE_YEARLY (140), CURRENCY (DT), PAYMENT_DETAILS
+(where to pay, shown in the payment window, e.g. "D17: 12 345 678 · RIB: ...").
 """
 
 from __future__ import annotations
@@ -27,25 +28,80 @@ from .db import DB
 METHODS = ("d17", "bank", "cash", "other")
 
 
+_SAVED: dict = {}  # the administrator's settings (MongoDB), loaded at start and after each change
+FIELDS = {"free_cvs": ("FREE_CVS", 3), "price_monthly": ("PRICE_MONTHLY", 15), "price_yearly": ("PRICE_YEARLY", 140),
+          "currency": ("CURRENCY", "DT"), "payment_details": ("PAYMENT_DETAILS", "")}
+
+
+def _setting(key: str):
+    """The administrator's value, else .env, else the default."""
+    env, default = FIELDS[key]
+    v = _SAVED.get(key)
+    if v is None or v == "":
+        v = settings.get(env, str(default))
+    if isinstance(default, int):
+        try:
+            return max(0, int(float(v)))
+        except (TypeError, ValueError):
+            return default
+    return str(v)
+
+
 def free_limit() -> int:
-    try:
-        return max(0, int(settings.get("FREE_CVS", "3")))
-    except ValueError:
-        return 3
+    return _setting("free_cvs")
 
 
 def plans() -> dict:
-    def price(key: str, default: int) -> int:
-        try:
-            return int(settings.get(key, str(default)))
-        except ValueError:
-            return default
-    return {"monthly": {"id": "monthly", "price": price("PRICE_MONTHLY", 15), "days": 30},
-            "yearly": {"id": "yearly", "price": price("PRICE_YEARLY", 140), "days": 365}}
+    return {"monthly": {"id": "monthly", "price": _setting("price_monthly"), "days": 30},
+            "yearly": {"id": "yearly", "price": _setting("price_yearly"), "days": 365}}
 
 
 def currency() -> str:
-    return settings.get("CURRENCY", "DT")
+    return _setting("currency") or "DT"
+
+
+def payment_details() -> str:
+    return _setting("payment_details")
+
+
+def config() -> dict:
+    """What the administrator's settings form shows."""
+    return {k: _setting(k) for k in FIELDS}
+
+
+async def load_config() -> None:
+    """Read the administrator's settings from MongoDB (at start and after a reconnection)."""
+    doc = await DB.require()["app_settings"].find_one({"_id": "billing"}) or {}
+    _SAVED.clear()
+    _SAVED.update({k: doc[k] for k in FIELDS if k in doc})
+
+
+async def save_config(values: dict) -> dict:
+    """Administrator: change the free CVs, the prices, the currency or where to pay."""
+    clean = {}
+    for key in ("free_cvs", "price_monthly", "price_yearly"):
+        if values.get(key) is None:
+            continue
+        try:
+            n = int(values[key])
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(422, "Enter whole numbers for the free CVs and the prices.") from exc
+        if not 0 <= n <= (100 if key == "free_cvs" else 100000):
+            raise HTTPException(422, "Free CVs: 0 to 100. Prices: 0 to 100000.")
+        clean[key] = n
+    if values.get("currency") is not None:
+        cur = re.sub(r"\s+", " ", str(values["currency"])).strip()
+        if not 1 <= len(cur) <= 8:
+            raise HTTPException(422, "Enter a currency (1 to 8 characters, for example DT).")
+        clean["currency"] = cur
+    if values.get("payment_details") is not None:
+        details = str(values["payment_details"]).strip()
+        if len(details) > 600:
+            raise HTTPException(422, "Keep the payment details under 600 characters.")
+        clean["payment_details"] = details
+    await DB.require()["app_settings"].update_one({"_id": "billing"}, {"$set": clean}, upsert=True)
+    await load_config()
+    return config()
 
 
 def now() -> dt.datetime:
@@ -86,7 +142,7 @@ async def status(user: dict) -> dict:
     """Everything the plans window shows."""
     pending = await DB.require().payments.find_one({"user_id": str(user["_id"]), "status": "pending"})
     return {**usage(user), "plans": list(plans().values()), "currency": currency(),
-            "payment_details": settings.get("PAYMENT_DETAILS", ""), "methods": list(METHODS),
+            "payment_details": payment_details(), "methods": list(METHODS),
             "pending": _payment(pending) if pending else None}
 
 

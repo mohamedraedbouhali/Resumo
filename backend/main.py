@@ -41,6 +41,7 @@ async def lifespan(_app: FastAPI):
         created = await auth.ensure_default_accounts()
         if created:
             log.info("default accounts created: %s", ", ".join(created))
+        await billing.load_config()
     yield
     await DB.close()
 
@@ -48,13 +49,13 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="Resumo", version="3.0", lifespan=lifespan)
 User = Depends(auth.current_user)  # any signed-in account
 Member = Depends(auth.member_user)  # a user account (the administrator has no CVs)
+Admin = Depends(auth.admin_user)
 
 
 def ui_lang(request: Request, user: dict | None = None) -> str:
     """The interface language: the X-Resumo-Lang header sent by the frontend, else the account's choice."""
     from .ui_text import lang_of
     return lang_of(request.headers.get("x-resumo-lang") or (user or {}).get("language") or "en")
-Admin = Depends(auth.admin_user)
 
 
 @app.exception_handler(PipelineError)
@@ -226,6 +227,7 @@ async def status(request: Request):
 async def reconnect(request: Request):
     if await DB.connect():
         await auth.ensure_default_accounts()
+        await billing.load_config()
     return await status_payload(await auth.optional_user(request))
 
 
@@ -313,6 +315,24 @@ class PaymentDecision(BaseModel):
 
 class PlanGift(BaseModel):
     plan: str | None = None  # monthly, yearly, or None to remove the plan
+
+
+class BillingConfig(BaseModel):
+    free_cvs: int | None = None
+    price_monthly: int | None = None
+    price_yearly: int | None = None
+    currency: str | None = None
+    payment_details: str | None = None
+
+
+@app.get("/api/admin/billing-settings")
+async def admin_billing_settings(_user: dict = Admin):
+    return billing.config()
+
+
+@app.put("/api/admin/billing-settings")
+async def admin_save_billing_settings(body: BillingConfig, _user: dict = Admin):
+    return await billing.save_config(body.model_dump())
 
 
 @app.get("/api/admin/payments")

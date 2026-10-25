@@ -155,8 +155,102 @@ def lines_with(norm: str, rx: str) -> str:
     return "\n".join(ln for ln in norm.splitlines() if re.search(rx, ln))
 
 
+# ----------------------------------------------------------- Arabic offers --
+# An offer written in Arabic is read by the same rules: this glossary turns the phrases the detectors
+# look for into the French words they already know ("تربص ختم الدروس" -> "stage de fin d'etudes pfe",
+# "6 أشهر" -> "6 mois", "يستحسن" -> "un plus"). It works on a copy of the text: tool names keep their
+# spelling. A = alef with or without hamza (the offer has them, normalize() removes them).
+AR_LETTER_RX = re.compile(r"[؀-ۿ]")
+_A = "[اأإآ]"
+_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
+AR_GLOSS = [(re.compile(p), r) for p, r in (
+    # punctuation, so sentences split like in French
+    (r"؛", ";"), (r"؟", "?"), (r"،", ","),
+    # money asked from the candidate, unpaid, pay
+    (rf"معلوم (?:ال)?تسجيل|رسوم (?:ال)?تسجيل|رسوم (?:ال)?ملف|معلوم (?:ال)?ملف|دفع مبلغ", " frais d'inscription "),
+    (rf"غير مدفوع(?:ة)?(?: ال{_A}جر)?|بدون {_A}جر|بدون منحة|تطوعي(?:ة)?", " non remunere "),
+    (r"منحة(?: شهرية)?", " gratification "), (rf"راتب|الرواتب|{_A}جر(?: شهري)?|ال{_A}جر", " salaire "),
+    (r"دينار(?: تونسي)?|د\.ت", " dt "), (r"شهريا|في الشهر", " par mois "),
+    # contract (longest first)
+    (rf"(?:تربص|مشروع) ختم (?:ال)?دروس|تربص (?:نهاية|{_A}خر) (?:ال)?دراسة", " stage de fin d'etudes pfe "),
+    (r"تكوين بالتداول|تكوين بالتناوب", " alternance "),
+    (r"دورات (?:تكوينية|تدريبية)|تكوينات", " formations "),
+    (r"متربص(?:ة|ين|ون)?|تربص(?:ات)?|متدرب(?:ة|ين|ون)?|تدريب(?:ات)? (?:مهني|ميداني)", " stage "),
+    (rf"عقد (?:عمل )?غير محدد(?:ة)? المدة", " cdi "), (rf"عقد (?:عمل )?محدد(?:ة)? المدة", " cdd "),
+    (r"دوام كامل|وظيفة دائمة|عمل قار|وظيفة قارة", " full-time position "),
+    (rf"السنة (?:ال)?{_A}خيرة|سنة التخرج", " derniere annee "),
+    # perks
+    (rf"{_A}مكانية (?:ال)?(?:انتداب|توظيف|تشغيل)", " possibilite d'embauche "), (r"ت[أا]طير|مؤطر", " encadrement "),
+    # duration and dates
+    (rf"(\d{{1,2}})\s*(?:{_A}شهر|شهرا|شهور|شهر)", r" \1 mois "), (r"شهرين", " 2 mois "),
+    (rf"ستة {_A}شهر", " 6 mois "), (rf"ثلاثة {_A}شهر", " 3 mois "), (rf"\b{_A}لى\b|\bحتى\b", " a "),
+    (r"لمدة|مدة (?:ال)?تربص|المدة", " duree "),
+    (rf"ابتداء(?:ا)? من|{_A}بتداء من|انطلاقا من|بداية من|بدءا من|اعتبارا من", " a partir de "),
+    (r"تاريخ (?:ال)?بداية|تاريخ (?:ال)?انطلاق", " date de debut "),
+    (rf"في {_A}قرب (?:وقت|الآجال|الاجال)|فورا", " des que possible "),
+    (rf"{_A}خر {_A}جل(?: لل?ترشح| لتقديم (?:ال)?طلبات)?|{_A}خر موعد(?: لل?ترشح| لتقديم (?:ال)?طلبات)?|الموعد النهائي",
+     " date limite "),
+    (r"\bجانفي\b|\bيناير\b", " janvier "), (r"\bفيفري\b|\bفبراير\b", " fevrier "), (r"\bمارس\b", " mars "),
+    (rf"\b{_A}فريل\b|\b{_A}بريل\b", " avril "), (r"\bماي\b|\bمايو\b", " mai "), (r"\bجوان\b|\bيونيو\b", " juin "),
+    (r"\bجويلية\b|\bيوليو\b", " juillet "), (rf"\b{_A}وت\b|\b{_A}غسطس\b", " aout "), (r"\bسبتمبر\b", " septembre "),
+    (rf"\b{_A}كتوبر\b", " octobre "), (r"\bنوفمبر\b", " novembre "), (r"\bديسمبر\b", " decembre "),
+    # experience and studies
+    (r"(\d+)\s*(?:سنوات|سنة|{A}عوام|عام)\s*(?:من\s*)?(?:ال)?خبرة".replace("{A}", _A), r" \1 ans d'experience "),
+    (r"خبرة\s*(?:لا تقل عن\s*)?(\d+)\s*(?:سنوات|سنة)", r" \1 ans d'experience "),
+    (r"حديث(?:ي)? التخرج|مبتدئ(?:ين)?", " jeune diplome debutant "),
+    (r"ب?كالوريا\s*\+\s*(\d)|باكالوريا\s*\+\s*(\d)", r" bac+\1\2 "), (r"ماجستير|ماستر", " master "),
+    (rf"{_A}جازة", " licence "), (r"دكتوراه?", " doctorat "), (r"طالب(?:ة)?", " etudiant "),
+    (r"شهادة|دبلوم", " diplome "),
+    # languages and levels
+    (rf"اللغة ال{_A}م|لغة {_A}م", " langue maternelle "),
+    (rf"(?:اللغة )?(?:ال)?فرنسية", " francais "), (rf"(?:اللغة )?(?:ال)?{_A}(?:نجليزية|نكليزية)", " anglais "),
+    (rf"(?:اللغة )?(?:ال)?عربية", " arabe "), (rf"(?:ال){_A}لمانية", " allemand "), (rf"(?:ال){_A}سبانية", " espagnol "),
+    (rf"(?:ال){_A}يطالية", " italien "), (r"اللغات|لغات", " langues "),
+    (rf"{_A}تقان|طلاقة|ممتاز(?:ة)?|جيد(?:ة)? جدا", " courant "), (r"جيد(?:ة)?", " bon "), (r"متوسط(?:ة)?", " intermediaire "),
+    # work mode and places
+    (r"عن بعد|عن بُعد", " teletravail "), (r"(?:عمل )?هجين", " hybride "),
+    (r"حضوري(?:ا)?|في مقر الشركة|بمقر الشركة", " sur site "), (r"مكان العمل|مقر العمل", " lieu de travail "),
+    (r"[وبلف]?الجمهورية التونسية", " tunisie "), (r"\bتونس\b", " tunis "), (r"\bصفاقس\b", " sfax "), (r"\bسوسة\b", " sousse "),
+    (rf"\b{_A}ريانة\b", " ariana "), (r"\bبن عروس\b", " ben arous "), (r"\bمنوبة\b", " manouba "), (r"\bنابل\b", " nabeul "),
+    (r"\bالحمامات\b", " hammamet "), (r"\bبنزرت\b", " bizerte "), (r"\bالمنستير\b", " monastir "),
+    (r"\bالمهدية\b", " mahdia "), (r"\bالقيروان\b", " kairouan "), (r"\bقابس\b", " gabes "), (r"\bقفصة\b", " gafsa "),
+    (r"\bمدنين\b", " medenine "), (r"\bجربة\b", " djerba "), (r"\bباجة\b", " beja "), (r"\bجندوبة\b", " jendouba "),
+    (r"\bالقصرين\b", " kasserine "), (r"\bسيدي بوزيد\b", " sidi bouzid "), (r"\bتوزر\b", " tozeur "),
+    (r"\bتطاوين\b", " tataouine "), (r"\bزغوان\b", " zaghouan "), (r"\bسليانة\b", " siliana "), (r"\bقبلي\b", " kebili "),
+    (r"\bالمرسى\b", " la marsa "), (r"\bقرطاج\b", " carthage "), (r"\bحلق الوادي\b", " la goulette "),
+    (r"\bباريس\b", " paris "), (r"\bليون\b", " lyon "), (r"\bمرسيليا\b", " marseille "), (r"\bتولوز\b", " toulouse "),
+    (r"\bفرنسا\b", " france "), (rf"\b{_A}لمانيا\b", " germany "), (r"\bبرلين\b", " berlin "), (r"\bكندا\b", " canada "),
+    (r"\bمونتريال\b", " montreal "), (r"\bدبي\b", " dubai "), (r"\bالدوحة\b", " doha "), (r"\bالرياض\b", " riyadh "),
+    # contact only through a messaging app
+    (r"واتساب|واتس اب", " whatsapp "), (r"تيليجرام|تلغرام", " telegram "), (r"\bفقط\b|\bحصريا\b", " uniquement "),
+    # must-have / nice-to-have, missions, profile
+    (rf"يستحسن|ميزة {_A}ضافية|من المستحسن|يعتبر ميزة|محبذ(?:ة)?|يفضل|نقطة {_A}يجابية|{_A}فضلية", " un plus "),
+    (rf"المهارات المطلوبة|المؤهلات المطلوبة|الكفاءات المطلوبة|مطلوب(?:ة)?|يشترط|ضروري(?:ة)?|{_A}لزامي(?:ة)?|{_A}جباري(?:ة)?",
+     " requis "),
+    (r"المهام|مهامك|مهامكم", " missions "), (r"الملف المطلوب|المترشح المطلوب|الشروط", " profil recherche "),
+)]
+
+
+def is_arabic(text: str) -> bool:
+    letters = re.findall(r"[^\W\d_]", text)
+    return bool(letters) and sum(bool(AR_LETTER_RX.match(c)) for c in letters) / len(letters) > 0.3
+
+
+def arabic_gloss(text: str) -> str:
+    """The Arabic phrases the detectors need, in French (other text unchanged)."""
+    if not AR_LETTER_RX.search(text or ""):
+        return text
+    t = (text or "").translate(_AR_DIGITS)
+    t = re.sub(r"[ً-ْـ]", "", t)  # short vowels, tatweel
+    for rx, rep in AR_GLOSS:
+        t = rx.sub(rep, t)
+    return re.sub(r"[ \t]{2,}", " ", t)
+
+
 # ------------------------------------------------------------- detectors --
 def detect_language(norm: str) -> str:
+    if is_arabic(norm):
+        return "AR"
     toks = re.findall(r"[a-z']+", norm)
     fr = sum(t in {"le", "la", "les", "des", "et", "vous", "nous", "pour", "avec", "une", "dans", "est",
                    "sur", "du", "au", "votre", "notre"} for t in toks)
@@ -285,7 +379,7 @@ def detect_languages(norm: str, offer_lang: str, prefs: dict) -> list[dict]:
             continue
         need = max(levels, key=CEFR.index)
         out.append({"language": lang, "required": need, "candidate": have.get(lang, "none")})
-    implied = {"FR": "french", "EN": "english"}[offer_lang]
+    implied = {"FR": "french", "EN": "english", "AR": "arabic"}[offer_lang]
     if not any(o["language"] == implied for o in out):
         out.append({"language": implied, "required": "B2", "candidate": have.get(implied, "none"),
                     "note": "implied by the offer's language"})
@@ -540,9 +634,11 @@ def analyse_text(md: str, source: str = "offer", prefs: dict | None = None,
     prefs = load_prefs() if prefs is None else prefs
     fields = header_fields(md)
     body = strip_noise(md.split("\n## ", 1)[-1])
+    lang = "AR" if is_arabic(body) else None
+    body = arabic_gloss(body)  # an Arabic offer: its key phrases in French, read by the same rules
     norm = normalize(body, keep_lines=True)
-    lang = normalize(field(fields, "language of the offer"))[:2].upper() or detect_language(norm)
-    lang = lang if lang in ("FR", "EN") else detect_language(norm)
+    lang = lang or normalize(field(fields, "language of the offer"))[:2].upper() or detect_language(norm)
+    lang = lang if lang in ("FR", "EN", "AR") else detect_language(norm)
     must, nice = split_skills(body)
     if candidate_text is None:
         cand = candidate_skills()
@@ -552,7 +648,7 @@ def analyse_text(md: str, source: str = "offer", prefs: dict | None = None,
         "file": source, "title": (md.splitlines() or ["Job offer"])[0].lstrip("# ").strip(),
         "company": field(fields, "company") or "not stated",
         "offer_language": lang,
-        "contract": detect_contract(norm, fields, (md.splitlines() or [""])[0]),
+        "contract": detect_contract(norm, fields, arabic_gloss((md.splitlines() or [""])[0])),
         "duration": detect_duration(norm, fields),
         "start": detect_start(norm, fields),
         "experience": detect_experience(norm),

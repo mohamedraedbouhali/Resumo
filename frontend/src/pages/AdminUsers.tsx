@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Ban, Briefcase, Check, Crown, Lock, Pencil, RefreshCw, Search, ShieldCheck, Trash2, UserCheck, UserPlus, Users, UserX, Wallet, X } from "lucide-react";
+import { Ban, Briefcase, Check, Crown, Lock, Pencil, RefreshCw, Search, Settings2, ShieldCheck, Trash2, UserCheck, UserPlus, Users, UserX, Wallet, X } from "lucide-react";
 import { api } from "../lib/api";
-import type { AdminUser, Payment, Plan } from "../lib/types";
+import type { AdminUser, BillingSettings, Payment, Plan } from "../lib/types";
 import { cn, formatDate, timeAgo } from "../lib/format";
 import { t } from "../i18n";
 import { useToast } from "../components/Toast";
 import { Avatar } from "../components/Avatar";
 import { Dialog } from "../components/Dialog";
-import { Field, Input, Segmented } from "../components/forms";
+import { Field, Input, Segmented, Textarea } from "../components/forms";
 import { Stat } from "../components/Score";
 import { Alert, Badge, Button, Card, CardHeader, EmptyState, PageHeader, Skeleton } from "../components/ui";
 import { METHOD_LABEL, planName } from "../components/PlansDialog";
@@ -126,6 +126,72 @@ function PlanGiftDialog({ target, onClose, onSaved }: { target: AdminUser | null
         {b?.plan && <Button variant="ghost" className="w-full text-rose-600 dark:text-rose-400" loading={busy === "none"} onClick={() => give(null)}>{t("Remove the plan")}</Button>}
       </div>
     </Dialog>
+  );
+}
+
+/** Free CVs, prices, currency and where to pay: what the users see in the plans window. */
+function PlanSettingsCard({ onSaved }: { onSaved: () => void }) {
+  const toast = useToast();
+  const [saved, setSaved] = useState<BillingSettings | null>(null);
+  const [form, setForm] = useState<BillingSettings | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api.adminBillingSettings().then((b) => { setSaved(b); setForm(b); }).catch((e) => setError((e as Error).message));
+  }, []);
+  if (!form || !saved) return error ? <Alert tone="danger" className="mb-6">{error}</Alert> : null;
+  const up = <K extends keyof BillingSettings>(k: K, v: BillingSettings[K]) => setForm({ ...form, [k]: v });
+  const num = (v: string) => (v.trim() === "" ? 0 : Math.max(0, Math.floor(Number(v)) || 0));
+  const changed = JSON.stringify(form) !== JSON.stringify(saved);
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const b = await api.adminSaveBillingSettings(form);
+      setSaved(b);
+      setForm(b);
+      toast({ kind: "success", title: t("Plans saved"), description: t("Users see the new prices and payment details at once.") });
+      onSaved();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="mb-6">
+      <CardHeader title={t("Plans and payment details")} description={t("What users see in the plans window: free CVs, prices and where to pay you.")}
+        icon={<Settings2 className="size-4" />} />
+      <form onSubmit={save} className="space-y-4 px-5 pt-4 pb-5 sm:px-6">
+        <div className="grid gap-4 sm:grid-cols-4">
+          <Field label={t("Free CVs per account")} htmlFor="set-free">
+            <Input id="set-free" type="number" min={0} max={100} value={form.free_cvs} onChange={(e) => up("free_cvs", num(e.target.value))} />
+          </Field>
+          <Field label={t("Monthly price")} htmlFor="set-month">
+            <Input id="set-month" type="number" min={0} value={form.price_monthly} onChange={(e) => up("price_monthly", num(e.target.value))} />
+          </Field>
+          <Field label={t("Yearly price")} htmlFor="set-year">
+            <Input id="set-year" type="number" min={0} value={form.price_yearly} onChange={(e) => up("price_yearly", num(e.target.value))} />
+          </Field>
+          <Field label={t("Currency")} htmlFor="set-cur">
+            <Input id="set-cur" value={form.currency} maxLength={8} onChange={(e) => up("currency", e.target.value)} />
+          </Field>
+        </div>
+        <Field label={t("Where to pay")} htmlFor="set-details" hint={t("Your D17 number, your bank account (RIB) or where to bring cash. Shown to users in the plans window.")}>
+          <Textarea id="set-details" rows={3} maxLength={600} value={form.payment_details} onChange={(e) => up("payment_details", e.target.value)}
+            placeholder={t("D17: 00 000 000 · RIB: 00 000 0000000000000 00")} />
+        </Field>
+        {!form.payment_details.trim() && <Alert tone="warning">{t("No payment details yet: users do not know where to pay.")}</Alert>}
+        {error && <Alert tone="danger">{error}</Alert>}
+        <div className="flex justify-end gap-2">
+          {changed && <Button variant="ghost" size="sm" onClick={() => setForm(saved)}>{t("Cancel")}</Button>}
+          <Button type="submit" variant="primary" size="sm" loading={busy} disabled={!changed}>{t("Save")}</Button>
+        </div>
+      </form>
+    </Card>
   );
 }
 
@@ -289,6 +355,7 @@ export default function AdminUsersPage() {
       </div>
 
       <PaymentsCard onChanged={load} />
+      <PlanSettingsCard onSaved={load} />
 
       <Card>
         <div className="flex flex-col gap-3 border-b border-line p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">

@@ -116,7 +116,7 @@ export function PlansDialog() {
             <p className="flex items-center gap-2 text-sm font-semibold text-fg"><BadgeCheck className="size-4 text-brand" /> {t("How to pay")}</p>
             <ol className="mt-2 list-decimal space-y-1 ps-5 text-sm text-muted">
               <li>{t("Pay {amount} {cur} to the administrator of this site.", { amount: b.plans.find((p) => p.id === plan)?.price ?? "", cur: b.currency })}
-                {b.payment_details ? <span className="mt-1 block font-mono text-xs text-fg">{b.payment_details}</span> : null}</li>
+                {b.payment_details ? <span className="mt-1 block text-xs font-medium whitespace-pre-line break-words text-fg">{b.payment_details}</span> : null}</li>
               <li>{t("Enter how you paid and the payment reference below, then send.")}</li>
               <li>{t("Your plan starts as soon as the administrator confirms the payment.")}</li>
             </ol>

@@ -81,6 +81,15 @@ export interface Billing extends Usage {
   pending: Payment | null;
 }
 
+/** Plans and payment details, set by the administrator (GET/PUT /api/admin/billing-settings). */
+export interface BillingSettings {
+  free_cvs: number;
+  price_monthly: number;
+  price_yearly: number;
+  currency: string;
+  payment_details: string;
+}
+
 /** One account as the administrator sees it (GET /api/admin/users). */
 export interface AdminUser extends User {
   last_login?: string | null;

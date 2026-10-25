@@ -612,7 +612,7 @@ def normalize_assessment(a: dict, metrics: dict | None) -> dict:
                else "GOOD FIT" if score >= 60 else "STRETCH")
     kw = a.get("keywords") if isinstance(a.get("keywords"), dict) else {}
     lang = _s(a.get("offer_language")).lower()[:2]
-    if lang not in ("fr", "en"):
+    if lang not in ("fr", "en", "ar"):
         lang = (metrics or {}).get("offer_language", "EN").lower()
     return {
         "company": _s(a.get("company")) or (metrics or {}).get("company", "").replace("not stated", "") or "Company",
@@ -797,7 +797,8 @@ async def apply_offer(job: Job, uid: str, offer_url: str, offer_text: str, langu
     a = normalize_assessment(raw, metrics)
     if language == "ar" and not prof.get("cv_ar"):
         raise PipelineError("Upload your Arabic CV first.")
-    lang = language if language in ("fr", "en", "ar") else ("fr" if a["offer_language"] == "fr" else "en")
+    lang = language if language in ("fr", "en", "ar") else \
+        ("fr" if a["offer_language"] == "fr" else "ar" if a["offer_language"] == "ar" and prof.get("cv_ar") else "en")
     slug = await unique_slug(uid, a["slug"] or f"{a['company']}-{a['role']}")
     folder = store.output_dir(uid) / slug
     folder.mkdir(parents=True, exist_ok=True)

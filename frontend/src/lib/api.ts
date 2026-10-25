@@ -1,4 +1,4 @@
-import type { AdminUser, Application, ApplicationSummary, Billing, CvContent, Job, LangCheck, Payment, Plan, Preferences, Profile, Status, User } from "./types";
+import type { AdminUser, Application, ApplicationSummary, Billing, BillingSettings, CvContent, Job, LangCheck, Payment, Plan, Preferences, Profile, Status, User } from "./types";
 
 import { currentLang, t } from "../i18n";
 
@@ -115,6 +115,9 @@ export const api = {
     request<{ payments: Payment[]; plans: Plan[]; currency: string }>(`/api/admin/payments${status ? `?status=${status}` : ""}`),
   adminDecidePayment: (id: string, action: "approve" | "reject", note = "") =>
     request<{ payment: Payment }>(`/api/admin/payments/${encodeURIComponent(id)}`, json("POST", { action, note })),
+  adminBillingSettings: () => request<BillingSettings>("/api/admin/billing-settings"),
+  adminSaveBillingSettings: (body: Partial<BillingSettings>) =>
+    request<BillingSettings>("/api/admin/billing-settings", json("PUT", body)),
   adminGivePlan: (id: string, plan: Plan["id"] | null) =>
     request<{ user: AdminUser }>(`/api/admin/users/${encodeURIComponent(id)}/plan`, json("POST", { plan })),
   adminCreateUser: (body: { name: string; email: string; password: string }) =>

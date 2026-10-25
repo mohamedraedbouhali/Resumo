@@ -441,6 +441,15 @@ def find_company(md: str, metrics: dict | None) -> str:
                 cands[p] += w
     for p in list(cands):
         cands[p] += min(3, body.count(p))
+    if not cands:  # an Arabic offer: "شركة أكمي تنتدب..." / "مهندس بيانات - شركة Acme"
+        stop = {"تنتدب", "تبحث", "توظف", "تعلن", "تطلب", "ترغب", "عن", "في", "من", "الى", "إلى", "لـ", "على"}
+        for m in re.finditer(r"(?:شركة|مؤسسة|مجمع|بنك|مصرف|مكتب)\s+((?:[\u0621-\u064A]+|[A-Z][\w&'.-]*)"
+                             r"(?:\s+(?:[\u0621-\u064A]+|[A-Z][\w&'.-]*))?)", title + "\n" + body):
+            words = [w for w in m.group(1).split()]
+            while words and words[-1] in stop:
+                words.pop()
+            if words and words[0] not in stop:
+                cands[" ".join(words)] += 1
     return cands.most_common(1)[0][0] if cands else ""
 
 
@@ -467,7 +476,8 @@ JOB_NOUN = re.compile(
     r"technician|administrator|accountant|auditor|researcher|programmer|tester|intern|trainee|devops|product owner|"
     r"scrum master|ing[ée]nieure?|d[ée]veloppeu(r|se)|analyste|charg[ée]e? (de|d['’])|chef de projet|responsable|"
     r"technicien(ne)?|comptable|auditeu(r|rice)|chercheu(r|se)|consultante?|architecte|stagiaire|alternante?|"
-    r"apprentie?|data (engineer|analyst|scientist))\b", re.I)
+    r"apprentie?|data (engineer|analyst|scientist)|مهندس|مهندسة|مطور|مطورة|محلل|محللة|مستشار|مستشارة|مدير|مديرة|"
+    r"مسؤول|مسؤولة|تقني|تقنية|باحث|باحثة|مصمم|مصممة|متربص|متربصة|محاسب|محاسبة)\b", re.I)
 
 
 def _job_title(text: str) -> str:
@@ -488,7 +498,7 @@ def find_role(md: str, metrics: dict | None, company: str) -> str:
     cands += [m.group(1) for m in re.finditer(r"(?im)^\W*(?:job title|position|poste|intitul[ée] du poste|titre du poste|"
                                               r"role|r[ôo]le)\s*[:\-–]\s*(.{3,90})$", body)]
     cands += [m.group(1) for m in re.finditer(
-        r"(?:is hiring|is looking for|are looking for|is recruiting|recrute|recherchons|recherche)\s+"
+        r"(?:is hiring|is looking for|are looking for|is recruiting|recrute|recherchons|recherche|تنتدب|تبحث عن|توظف)\s+"
         r"(?:an?|un|une|our|a new|un\(e\))?\s*(.{3,70}?)(?=\s+(?:to|who|in|for|with|pour|qui|afin|au sein|dans|à|en)\b|[.,!(\n])",
         body, re.I)]
     cands += [ln for ln in body.splitlines()[:15] if 3 < len(ln.strip()) <= 90]
@@ -620,7 +630,7 @@ def assess(md: str, metrics: dict, prof: dict, ui: str = "en") -> dict:
     interface language `ui` (en / fr / ar); labels and keys stay in English for the interface to translate."""
     prefs = prof.get("preferences") or {}
     olang = metrics["offer_language"].lower()
-    ev = Evidence(prof, "fr" if olang == "fr" else "en")
+    ev = Evidence(prof, "fr" if olang == "fr" else "ar" if olang == "ar" and prof.get("cv_ar") else "en")
     company = find_company(md, metrics)
     role = find_role(md, metrics, company)
     must = offer_spellings(md, metrics["skills"]["must"])
