@@ -156,6 +156,9 @@ well-written base CV gives well-written documents.
   letters. Limits: an ATS reads Arabic less reliably than Latin text, and in an uploaded Arabic PDF,
   levels in brackets next to Latin words ("(C1)") can come out in the wrong order, so check them in
   the profile.
+- **Offers written in Arabic** are read too (contract, duration, dates, place, languages, pay, required
+  and "a plus" skills). With an Arabic CV, "Same as the offer" writes Arabic documents; without one,
+  it writes English documents using your own target role.
 
 ## Administration
 

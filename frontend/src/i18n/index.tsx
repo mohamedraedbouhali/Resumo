@@ -26,6 +26,9 @@ interface Pattern {
   key: string;
 }
 const PATTERNS: Partial<Record<Lang, Pattern[]>> = {};
+/** Placeholders that may hold a list or a sentence (with commas). */
+const LONG_VALUES = new Set(["items", "words", "text", "x", "title", "name", "exc", "detail", "comment", "where", "org",
+  "role", "t", "offer", "email", "file", "slug", "uri", "label", "list", "langs"]);
 
 /** Keys with {placeholders} also match the texts the server builds ("Apply before 2026-12-20 (57 days left)"). */
 function patterns(lang: Lang): Pattern[] {
@@ -41,7 +44,8 @@ function patterns(lang: Lang): Pattern[] {
             const m = /^\{(\w+)\}$/.exec(part);
             if (m) {
               names.push(m[1]);
-              return "(.+?)";
+              // a number or a mark never spans the pieces of a text ("5 bullets, 100% quantified"); a list may
+              return LONG_VALUES.has(m[1]) ? "(.+?)" : "((?:(?!, |; | · ).)+?)";
             }
             return part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           })
@@ -91,6 +95,29 @@ export function currentLang(): Lang {
 /** Translate in the language on screen. The whole app is re-mounted when the language changes, so
  * calling t() during render (even in helpers) always gives the right language. */
 export const t: T = (text, vars) => translate(current, text, vars);
+
+/** A technical text the server builds from pieces ("5 bullets, 100% quantified · ATS 95/100"): the whole
+ * text when it is known, else each piece (split at " · ", then "; ", then ", "). Unknown pieces stay as
+ * they are, and a text with no known piece is returned unchanged. */
+export function tx(text: string | null | undefined): string {
+  if (!text || current === "en") return text ?? "";
+  const whole = translate(current, text);
+  if (whole !== text) return whole;
+  let changed = false;
+  const comma = current === "ar" ? "، " : ", ";
+  const piece = (p: string) => {
+    const r = translate(current, p);
+    if (r !== p) changed = true;
+    return r;
+  };
+  const out = text.split(/( · |; )/).map((part, i) => {
+    if (i % 2) return part;
+    const r = piece(part);
+    if (r !== part) return r;
+    return part.split(", ").map(piece).join(comma);
+  }).join("");
+  return changed ? out : text;
+}
 
 interface I18n {
   lang: Lang;

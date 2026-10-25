@@ -52,7 +52,8 @@ backend/                  FastAPI app (python -m backend → http://127.0.0.1:80
   prompts.py              dormant: prompts for an AI model (only with AI_PROVIDER=cloud or local)
   auth.py                 accounts: bcrypt passwords, HttpOnly session cookie, default admin + user, suspension,
                           terms of use (TERMS_VERSION), account details, delete my account
-  billing.py              plans: free CVs, payment requests, admin approval (FREE_CVS, PRICE_*, PAYMENT_DETAILS)
+  billing.py              plans: free CVs, payment requests, admin approval; prices and where to pay set on the
+                          admin page (MongoDB app_settings "billing", .env values as defaults)
   ui_text.py              the analysis / feedback sentences in French and Arabic (English text = key)
   admin.py                admin page API: list / create / edit / suspend / delete users (delete removes all their data)
   grok.py                 mode() (script by default) + dormant LLM client: Grok / Groq key, or Ollama (local)
@@ -84,7 +85,8 @@ tools/cv_extract.py       CV file (PDF / DOCX / TXT) → CV content JSON + fact 
                           section titles EN/FR, entries, dates, contact); merges FR + EN, lists conflicts
 tools/fetch_job.py        URL → Markdown (JSON-LD JobPosting, LinkedIn guest API, page text)
 tools/offer_metrics.py    offer → contract, dates, location, languages, deadline, red flags,
-                          skills must/nice + coverage, provisional score (rubric v2)
+                          skills must/nice + coverage, provisional score (rubric v2); an Arabic offer is read
+                          through a glossary (AR_GLOSS) into the words the French rules know
 tools/ats_check.py        CV PDF → ATS score /100, keyword match base → tailored, bullet quality
 tools/recruiter_review.py CV content JSON → human-screener score /100
 tools/text_check.py       CV content JSON or any message/letter → language & punctuation errors

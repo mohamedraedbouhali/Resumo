@@ -3,7 +3,7 @@ import { CircleCheck, CircleMinus, CircleX, Circle, LoaderCircle } from "lucide-
 import type { Job, JobStep } from "../lib/types";
 import { cn, duration } from "../lib/format";
 import { Alert, Card } from "./ui";
-import { t } from "../i18n";
+import { t, tx } from "../i18n";
 
 const ICON: Record<JobStep["state"], ReactNode> = {
   pending: <Circle className="size-5 text-line-strong" />,
@@ -46,7 +46,7 @@ export function JobProgress({ job, title, hint }: { job: Job; title?: string; hi
             <span className="relative z-10 bg-surface">{ICON[s.state]}</span>
             <div className="min-w-0 pt-px">
               <p className={cn("text-sm font-medium", s.state === "pending" ? "text-faint" : "text-fg")}>{t(s.label)}</p>
-              {s.detail && <p className="mt-0.5 text-xs leading-relaxed text-muted">{t(s.detail)}</p>}
+              {s.detail && <p className="mt-0.5 text-xs leading-relaxed text-muted">{tx(s.detail)}</p>}
             </div>
           </li>
         ))}

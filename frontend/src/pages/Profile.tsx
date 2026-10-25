@@ -4,7 +4,7 @@ import { api } from "../lib/api";
 import type { ContactItem, CvContent, Preferences, Profile } from "../lib/types";
 import { bytes, cn, formatDate, initials, scoreTone, timeAgo } from "../lib/format";
 import { useApp } from "../context/AppContext";
-import { t } from "../i18n";
+import { t, tx } from "../i18n";
 import { useToast } from "../components/Toast";
 import { Alert, Badge, Button, ButtonA, ButtonLink, Card, CardHeader, EmptyState, PageLoader, SectionLabel } from "../components/ui";
 import { Field, Input, MonthTags, Segmented, Select, Switch, TagInput, Textarea } from "../components/forms";
@@ -287,7 +287,7 @@ export default function ProfilePage() {
         <div className="mt-6 space-y-3">
           {(profile.extraction.warnings ?? []).length > 0 && (
             <Alert tone="warning" title={t("Check these points")}>
-              <ul className="mt-1 list-disc space-y-0.5 ps-4">{profile.extraction.warnings!.map((w) => <li key={w}>{w}</li>)}</ul>
+              <ul className="mt-1 list-disc space-y-0.5 ps-4">{profile.extraction.warnings!.map((w) => <li key={w}>{tx(w)}</li>)}</ul>
             </Alert>
           )}
           {confirmList.length > 0 && (

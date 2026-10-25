@@ -76,6 +76,9 @@ FONT_SETS = {
 }
 RTL_LANGS = ("ar",)
 FALLBACK_FONTS = ["seguisym.ttf", "segoeui.ttf", "arial.ttf", "DejaVuSans.ttf"]
+# a word in Arabic letters inside a French or English document (a company name): drawn with this font
+ARABIC_FALLBACK = ["arial.ttf", "tahoma.ttf", "NotoNaskhArabic-Regular.ttf", "DejaVuSans.ttf"]
+ARABIC_CHAR = re.compile(r"[\u0600-\u06FF]")
 
 
 def font_dirs() -> list[Path]:
@@ -193,9 +196,18 @@ class CV(FPDF):
                     f"or set meta.font to one of {list(FONT_SETS)}.")
             self.add_font("body", style, str(p))
         fb = find_font(FALLBACK_FONTS)
+        names = []
         if fb:
             self.add_font("fallback", "", str(fb))
-            self.set_fallback_fonts(["fallback"], exact_match=False)
+            names.append("fallback")
+        if not self.rtl and ARABIC_CHAR.search(json.dumps(self.data, ensure_ascii=False)):
+            ar = find_font(ARABIC_FALLBACK)
+            if ar:  # shaped and ordered right to left inside the line
+                self.add_font("fallback_ar", "", str(ar))
+                names.append("fallback_ar")
+                self.set_text_shaping(use_shaping_engine=True)
+        if names:
+            self.set_fallback_fonts(names, exact_match=False)
 
     # -- helpers --------------------------------------------------------
     def g(self, key: str) -> float:

@@ -11,7 +11,7 @@ from fpdf import FPDF
 from fpdf.enums import XPos, YPos
 
 from . import paths  # noqa: F401  (makes cv_builder importable)
-from cv_builder import FALLBACK_FONTS, FONT_SETS, LINK_RGB, find_font, plain
+from cv_builder import ARABIC_CHAR, ARABIC_FALLBACK, FALLBACK_FONTS, FONT_SETS, LINK_RGB, find_font, plain
 
 logging.getLogger("fontTools").setLevel(logging.ERROR)
 
@@ -67,7 +67,7 @@ def letter_lines(letter: dict, lang: str) -> list[str]:
 
 
 class _Letter(FPDF):
-    def __init__(self, font_key: str, size: float, rtl: bool = False):
+    def __init__(self, font_key: str, size: float, rtl: bool = False, arabic_words: bool = False):
         super().__init__(unit="pt", format="A4")
         self.size = size
         self.rtl = rtl
@@ -86,9 +86,18 @@ class _Letter(FPDF):
                 self.family = "body"
                 break
         fb = find_font(FALLBACK_FONTS)
+        names = []
         if fb and self.family == "body":
             self.add_font("fallback", "", str(fb))
-            self.set_fallback_fonts(["fallback"], exact_match=False)
+            names.append("fallback")
+        if arabic_words and not rtl and self.family == "body":  # an Arabic company name in a French letter
+            ar = find_font(ARABIC_FALLBACK)
+            if ar:
+                self.add_font("fallback_ar", "", str(ar))
+                names.append("fallback_ar")
+                self.set_text_shaping(use_shaping_engine=True)
+        if names:
+            self.set_fallback_fonts(names, exact_match=False)
 
     def font(self, style: str = "", size: float | None = None):
         self.set_font(self.family, style, size or self.size)
@@ -104,7 +113,8 @@ class _Letter(FPDF):
 
 
 def _render(letter: dict, cv: dict, lang: str, city: str, font_key: str, size: float) -> _Letter:
-    pdf = _Letter(font_key, size, rtl=lang in RTL)
+    pdf = _Letter(font_key, size, rtl=lang in RTL,
+                  arabic_words=bool(ARABIC_CHAR.search(" ".join(map(str, letter.values())) + str(cv.get("contact")))))
     name = plain(cv.get("name", ""))
     pdf.set_title(f"{name} - {({'fr': 'Lettre de motivation', 'ar': 'رسالة تحفيز'}).get(lang, 'Cover letter')}")
     pdf.set_author(name)

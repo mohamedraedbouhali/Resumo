@@ -7,7 +7,7 @@ import {
 import { api, downloadUrl, exportUrl } from "../lib/api";
 import type { Application } from "../lib/types";
 import { copyText, formatDate, languageName, scoreTone, timeAgo, VERDICTS } from "../lib/format";
-import { t } from "../i18n";
+import { t, tx } from "../i18n";
 import { useApp, useJob } from "../context/AppContext";
 import { useToast } from "../components/Toast";
 import { Alert, Badge, Button, ButtonA, Card, CardHeader, EmptyState, List, PageLoader, SectionLabel } from "../components/ui";
@@ -152,8 +152,8 @@ function CvTab({ app }: { app: Application }) {
             ))}
           </dl>
         </Card>
-        {cv.layout_warnings?.length > 0 && <Alert tone="warning" title={t("Layout")}>{cv.layout_warnings.join(" · ")}</Alert>}
-        {cv.trimmed?.length > 0 && <Alert tone="info" title={t("Removed to fit one page")}>{cv.trimmed.join(" · ")}</Alert>}
+        {cv.layout_warnings?.length > 0 && <Alert tone="warning" title={t("Layout")}>{cv.layout_warnings.map(tx).join(" · ")}</Alert>}
+        {cv.trimmed?.length > 0 && <Alert tone="info" title={t("Removed to fit one page")}>{cv.trimmed.map(tx).join(" · ")}</Alert>}
         <Card>
           <CardHeader title={t("Tailored for this offer")} icon={<Sparkles className="size-4" />} />
           <div className="px-5 pt-4 pb-5 sm:px-6"><List items={cv.changes} empty={t("No change listed.")} /></div>
@@ -287,7 +287,7 @@ function FeedbackTab({ app }: { app: Application }) {
         </Card>
         <div className="space-y-6">
           <Card><CardHeader title={t("What works")} icon={<CircleCheck className="size-4" />} /><div className="px-5 pt-4 pb-5 sm:px-6"><List items={f.what_works} /></div></Card>
-          <Card><CardHeader title={t("What could still be better")} icon={<Lightbulb className="size-4" />} /><div className="px-5 pt-4 pb-5 sm:px-6"><List items={f.improvements} /></div></Card>
+          <Card><CardHeader title={t("What could still be better")} icon={<Lightbulb className="size-4" />} /><div className="px-5 pt-4 pb-5 sm:px-6"><List items={f.improvements.map(tx)} /></div></Card>
           <Card><CardHeader title={t("Risks")} icon={<TriangleAlert className="size-4" />} /><div className="px-5 pt-4 pb-5 sm:px-6"><List items={f.risks} /></div></Card>
         </div>
       </div>

@@ -3,7 +3,7 @@ import { ChevronDown, CircleCheck, CircleMinus, CircleX, TriangleAlert, ThumbsUp
 import type { CheckRow, Issue, Verdict } from "../lib/types";
 import { cn, VERDICTS, verdictLabel } from "../lib/format";
 import { Badge } from "./ui";
-import { t } from "../i18n";
+import { t, tx } from "../i18n";
 
 export function VerdictBadge({ verdict, size = "sm" }: { verdict: Verdict; size?: "sm" | "md" }) {
   const v = VERDICTS[verdict] ?? VERDICTS.STRETCH;
@@ -46,7 +46,7 @@ export function ChecksTable({ rows }: { rows: CheckRow[] }) {
               <td className="py-2.5 pe-4 text-end tabular-nums whitespace-nowrap text-muted">
                 {r.max ? `${Number.isInteger(r.points) ? r.points : r.points.toFixed(1)}/${r.max}` : "–"}
               </td>
-              <td className="py-2.5 text-muted">{r.detail}</td>
+              <td className="py-2.5 text-muted">{tx(r.detail)}</td>
             </tr>
           ))}
         </tbody>
@@ -68,7 +68,7 @@ export function IssueList({ issues, empty }: { issues?: Issue[]; empty?: string 
         <li key={k} className="rounded-lg border border-line bg-subtle/50 px-3 py-2.5 text-sm">
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone={i.severity === "error" ? "danger" : "warning"}>{t(i.severity)}</Badge>
-            <span className="font-medium text-fg">{i.where}</span>
+            <span className="font-medium text-fg">{tx(i.where)}</span>
           </div>
           <p className="mt-1 text-muted">{t(i.message)}</p>
           {i.excerpt && <p className="mt-1 font-mono text-xs break-words text-faint">{i.excerpt}</p>}

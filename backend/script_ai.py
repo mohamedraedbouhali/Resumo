@@ -696,6 +696,9 @@ def assess(md: str, metrics: dict, prof: dict, ui: str = "en") -> dict:
     loc = {**metrics["location"], "location": place(metrics["location"]["location"])}
     yrs = metrics["experience"]["years_required"]
     langs, money, dates = metrics["languages"], metrics["money"], metrics["dates"]
+    if prof.get("cv_ar"):  # an Arabic CV shows the candidate writes Arabic: an offer written in Arabic is no barrier
+        langs = [{**l, "status": "ok", "gap": 0, "candidate": l["candidate"] if l["candidate"] != "none" else "CV"}
+                 if l["language"] == "arabic" and l.get("note") and l["status"] != "ok" else l for l in langs]
     window = prefs.get("start_window") or []
     dm = prefs.get("duration_months") or {}
     start_txt = month_label(st["month"], ui) or val(ui, st["text"])
@@ -871,6 +874,14 @@ class Offer:
             self.company = ""
         self.role = _s(a.get("role")) or "Role"
         self.core = role_core(self.role)
+        self.field = False  # the role is a field ("in data engineering"), not a job title
+        if lang != "ar" and ARABIC_RX.search(self.role):
+            # an offer written in Arabic, documents in French or English: the candidate's own target role
+            roles = [_s(r) for r in prefs.get("target_roles") or [] if _s(r) and not ARABIC_RX.search(_s(r))]
+            own = next((r for r in roles if JOB_NOUN.search(r)), roles[0] if roles else "")
+            if own:
+                self.role = self.core = own
+                self.field = not JOB_NOUN.search(own)  # "data engineering": a field, not a job title
         self.kind = _contract_kind(_s(mb.get("contract")), prefs)
         dm = prefs.get("duration_months") or {}
         nums = [int(x) for x in re.findall(r"\d+", _s(mb.get("duration")))]
@@ -938,7 +949,7 @@ def profile_sentence(base: dict, o: Offer) -> str:
         else:
             who = f"{name}, en formation à {o.school}" + (f" ({o.degree})" if o.degree else "") + ","
         sentence = f"{who} recherche {o.contract_phrase()}"
-        sentence += f" en tant que {role}" if o.kind != "job" else f" de {role}"
+        sentence += f" en {role}" if o.field else f" en tant que {role}" if o.kind != "job" else f" de {role}"
         if start:
             sentence += f" à partir de {start}"
         if o.city:
@@ -950,7 +961,7 @@ def profile_sentence(base: dict, o: Offer) -> str:
               (f" ({o.degree})" if o.degree else "") + ","
     else:
         who = f"{name},"
-    sentence = f"{who} is looking for {o.contract_phrase()} as {article(role)} {role}"
+    sentence = f"{who} is looking for {o.contract_phrase()} " + (f"in {role}" if o.field else f"as {article(role)} {role}")
     if start:
         sentence += f" from {start}"
     if o.city:
@@ -1393,7 +1404,7 @@ def write_letter(cv: dict, a: dict, prof: dict, o: Offer, mt: Matcher) -> dict:
         if o.kind == "job":
             p1 = f"Je vous adresse ma candidature pour le poste de {role} {at}."
         else:
-            p1 = f"Je vous adresse ma candidature pour {o.contract_phrase(definite=True)} en tant que {role} {at}."
+            p1 = f"Je vous adresse ma candidature pour {o.contract_phrase(definite=True)} {'en' if o.field else 'en tant que'} {role} {at}."
         if strong:
             lieu = ("pendant mes expériences et mes projets" if wheres >= {"used", "project"} else
                     "pendant mes expériences professionnelles" if "used" in wheres else "dans mes projets")
@@ -1424,7 +1435,7 @@ def write_letter(cv: dict, a: dict, prof: dict, o: Offer, mt: Matcher) -> dict:
     else:
         at = f"at {company}" if company else "in your company"
         p1 = (f"I am applying for the {role} position {at}." if o.kind == "job" else
-              f"I am applying for {o.contract_phrase(definite=True)} as {article(role)} {role} {at}.")
+              f"I am applying for {o.contract_phrase(definite=True)} {'in' if o.field else 'as ' + article(role)} {role} {at}.")
         if strong:
             where = ("in my previous experience and my projects" if wheres >= {"used", "project"} else
                      "in my previous experience" if "used" in wheres else "in my projects")
